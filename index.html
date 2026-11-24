@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MWM Recorder</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --accent: #F54436;            /* AccentColor.colorset */
+    --label: #000;
+    --label2: rgba(60,60,67,.6);
+    --label3: rgba(60,60,67,.3);
+    --sep: rgba(60,60,67,.29);
+    --bg: #F2F2F7;                /* systemGroupedBackground */
+    --cell: #FFF;
+    --green: #34C759; --orange: #FF9500; --red: #FF3B30; --blue: #007AFF; --yellow: #FFCC00;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  body {
+    background: #1C1C1E; color: #fff;
+    font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding: 40px 24px 64px;
+  }
+  header.page { max-width: 1400px; margin: 0 auto 36px; }
+  header.page h1 { font-size: 24px; font-weight: 700; letter-spacing: -.2px; }
+  header.page p { color: #98989F; font-size: 14px; margin-top: 6px; line-height: 1.5; max-width: 820px; }
+  .gallery { display: flex; flex-wrap: wrap; gap: 40px 32px; justify-content: center; }
+  figure { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  figcaption { text-align: center; max-width: 393px; }
+  figcaption b { display: block; font-size: 15px; font-weight: 600; }
+  figcaption span { display: block; font-size: 12.5px; color: #98989F; margin-top: 4px; line-height: 1.45; }
+
+  /* ── iPhone 15 Pro: 393 × 852 pt ── */
+  .phone {
+    width: 393px; height: 852px; border-radius: 55px; position: relative; overflow: hidden;
+    background: var(--bg); color: var(--label);
+    box-shadow: 0 0 0 11px #2C2C2E, 0 0 0 12px #48484A, 0 30px 60px rgba(0,0,0,.5);
+    display: flex; flex-direction: column;
+  }
+  .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%);
+    width: 125px; height: 37px; border-radius: 20px; background: #000; z-index: 30; }
+  .statusbar { height: 54px; flex: none; display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 34px 0 52px; font-size: 17px; font-weight: 600; position: relative; z-index: 20; }
+  .statusbar .icons { display: flex; gap: 6px; align-items: center; }
+  .content { flex: 1; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+  .content::-webkit-scrollbar { display: none; }
+
+  /* nav bar */
+  .navbar { height: 44px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .navbar .back { color: var(--accent); font-size: 17px; display: flex; align-items: center; gap: 4px; }
+  .navbar .action { color: var(--accent); display: flex; }
+  .largetitle { font-size: 34px; font-weight: 700; letter-spacing: .37px; padding: 3px 16px 8px; line-height: 41px; }
+
+  /* inset grouped list */
+  .section { margin: 0 16px 0; }
+  .sh { font-size: 13px; color: var(--label2); text-transform: uppercase; padding: 22px 16px 7px; letter-spacing: -.08px; }
+  .card { background: var(--cell); border-radius: 20px; overflow: hidden; }
+  .row { min-height: 44px; padding: 11px 16px; display: flex; align-items: center; gap: 10px; position: relative; font-size: 17px; line-height: 22px; }
+  .row + .row::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: .5px solid var(--sep); }
+  .row.iconrow + .row.iconrow::before { left: 50px; }
+  .row .v { margin-left: auto; color: var(--label2); text-align: right; }
+  .row .grow { flex: 1; min-width: 0; }
+  .sf { font-size: 13px; color: var(--label2); padding: 7px 16px 0; line-height: 18px; letter-spacing: -.08px; }
+  .placeholder { color: var(--label3); }
+  .sub { font-size: 15px; line-height: 20px; }
+  .cap { font-size: 12px; line-height: 16px; color: var(--label2); }
+  .cap2 { font-size: 11px; line-height: 13px; color: var(--label2); }
+  .mono { font-family: var(--mono); }
+  .orange { color: var(--orange) !important; }
+  .green { color: var(--green) !important; }
+  .red { color: var(--red) !important; }
+  .chev { color: var(--label3); display: flex; }
+  .end { height: 40px; }
+
+  /* tab bar */
+  .tabbar { flex: none; height: 84px; background: rgba(249,249,249,.94); border-top: .5px solid rgba(0,0,0,.3);
+    display: flex; justify-content: space-around; padding: 7px 40px 0; }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; font-weight: 500; color: #999; width: 120px; }
+  .tab.on { color: var(--accent); }
+  .home { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: #000; z-index: 40; }
+
+  /* recording view */
+  .rec-head { display: flex; justify-content: space-between; align-items: center; padding: 16px; background: var(--bg); }
+  .rec-ind { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--red); }
+  .rec-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--red); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .elapsed { font-family: var(--mono); font-size: 22px; font-weight: 600; text-align: right; line-height: 28px; }
+  .preview { height: 200px; border-radius: 12px; background: #000; }
+  .streams { background: var(--cell); border-radius: 12px; padding: 16px; }
+  .streams h3 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+  .srow { display: flex; align-items: center; gap: 12px; padding: 4px 0; }
+  .srow .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); flex: none; }
+  .srow .n { font-size: 15px; font-weight: 500; flex: 1; }
+  .srow .s { font-size: 12px; color: var(--green); }
+  .divider { border-top: .5px solid var(--sep); margin: 4px 0; }
+  .tiles { display: flex; gap: 16px; }
+  .tile { flex: 1; background: var(--cell); border-radius: 10px; padding: 12px; text-align: center; }
+  .tile .l { font-size: 12px; color: var(--label2); }
+  .tile .val { font-size: 15px; font-weight: 500; margin-top: 4px; }
+  .controls { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 16px 32px; background: var(--bg); }
+  .ctl { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--accent); }
+
+  /* centered states */
+  .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 16px; background: #fff; }
+  .title2 { font-size: 22px; font-weight: 600; }
+  .prominent { background: var(--accent); color: #fff; font-size: 17px; font-weight: 500; padding: 7px 14px; border-radius: 999px; }
+
+  /* session list */
+  .badge { font-size: 11px; padding: 2px 6px; border-radius: 999px; background: rgba(52,199,89,.2); color: var(--green); }
+  .headline { font-size: 17px; font-weight: 600; }
+
+  body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 40px 24px; }
+  .gallery figure { display: none; }
+  .gallery figure.active { display: flex; }
+  [data-go], .tab, .pausebtn { cursor: pointer; }
+</style>
+</head>
+<body>
+
+<!-- SVG icon defs (SF Symbol look-alikes) -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-chev-left" viewBox="0 0 12 21"><path d="M10 1.5 1.8 10.5 10 19.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chev-right" viewBox="0 0 8 14"><path d="M1.5 1.5 6.5 7l-5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-updown" viewBox="0 0 10 16"><path d="M2 6 5 3l3 3M2 10l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-share" viewBox="0 0 22 28"><path d="M11 2v16M6 7l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 11H4.5A2.5 2.5 0 0 0 2 13.5v10A2.5 2.5 0 0 0 4.5 26h13a2.5 2.5 0 0 0 2.5-2.5v-10A2.5 2.5 0 0 0 17.5 11H15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="m5.6 10.3 3 3 5.8-6.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-xcircle" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m6.8 6.8 6.4 6.4m0-6.4-6.4 6.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="5.5" fill="currentColor"/></symbol>
+    <symbol id="i-record-fill" viewBox="0 0 28 28"><circle cx="14" cy="14" r="13" fill="currentColor"/><circle cx="14" cy="14" r="6.8" fill="#fff"/><circle cx="14" cy="14" r="5.2" fill="currentColor"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 26 30"><rect x="1.5" y="3.5" width="23" height="25" rx="4" fill="currentColor"/><rect x="7.5" y="1" width="11" height="5.5" rx="2" fill="currentColor" stroke="#F9F9F9" stroke-width="1.5"/><g fill="#fff"><circle cx="7.5" cy="13" r="1.6"/><circle cx="7.5" cy="18.5" r="1.6"/><circle cx="7.5" cy="24" r="1.6"/><rect x="11" y="12" width="9" height="2" rx="1"/><rect x="11" y="17.5" width="9" height="2" rx="1"/><rect x="11" y="23" width="9" height="2" rx="1"/></g></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 28"><path d="M2 6h20M8.5 6V3.5A1.5 1.5 0 0 1 10 2h4a1.5 1.5 0 0 1 1.5 1.5V6M4.5 6l1.3 18.2A2 2 0 0 0 7.8 26h8.4a2 2 0 0 0 2-1.8L19.5 6M9.5 10.5v11M14.5 10.5v11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4v4.3l2.8 1.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 18 20"><path d="M2 19V2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M2 2.5c4-2 7 2 13 0v9c-6 2-9-2-13 0z" fill="currentColor"/></symbol>
+    <symbol id="i-pause-fill" viewBox="0 0 56 56"><circle cx="28" cy="28" r="28" fill="currentColor"/><rect x="19" y="17" width="6" height="22" rx="2" fill="#fff"/><rect x="31" y="17" width="6" height="22" rx="2" fill="#fff"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 18 18"><rect x="1" y="1" width="16" height="16" rx="3" fill="currentColor"/></symbol>
+    <symbol id="i-signal" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 17 12"><path d="M8.5 11.5 6 8.6a3.6 3.6 0 0 1 5 0zM3.6 6.2a7 7 0 0 1 9.8 0l1.5-1.6a9.3 9.3 0 0 0-12.8 0zM1 3.6a10.6 10.6 0 0 1 15 0L17 2.3A12.6 12.6 0 0 0 0 2.3z" fill="currentColor"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 28 13"><rect x=".5" y=".5" width="24" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="21" height="9" rx="2" fill="currentColor"/><path d="M26 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2" fill="currentColor" opacity=".4"/></symbol>
+  </defs>
+</svg>
+
+<main class="gallery">
+
+<!-- ═══════════ 1. NEW SESSION (Record tab, idle) ═══════════ -->
+<figure>
+<div class="phone">
+  <div class="island"></div>
+  <div class="statusbar"><span></span><span class="icons"><svg width="18" height="12"><use href="#i-signal"/></svg><svg width="17" height="12"><use href="#i-wifi"/></svg><svg width="28" height="13"><use href="#i-battery"/></svg></span></div>
+  <div class="content">
+    <div class="navbar"></div>
+    <div class="largetitle">New Session</div>
+
+    <div class="section">
+      <div class="sh">Session Info</div>
+      <div class="card">
+        <div class="row placeholder">Session name (auto-generated if blank)</div>
+        <div class="row placeholder">Participant pseudonym (optional)</div>
+        <div class="row placeholder">Notes (optional)</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="sh">Camera</div>
+      <div class="card">
+        <div class="row">Camera mode<span class="v" style="display:flex;align-items:center;gap:5px">LiDAR (rear)<svg width="10" height="16"><use href="#i-updown"/></svg></span></div>
+        <div class="row"><span class="cap">Rear camera video + LiDAR depth + 6-DoF camera pose (ARKit). Best for world models.</span></div>
+      </div>
+      <div class="sf">iOS can only run one camera setup at a time, so the front camera, the rear camera and LiDAR can't all record together.</div>
+    </div>
+
+    <div class="section">
+      <div class="sh">Will Record (— streams)</div>
+      <div class="card">
+        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Accelerometer</span></div>
+        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Barometer</span></div>
+        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Rear camera video + LiDAR depth</span></div>
+        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Camera pose (ARKit)</span></div>
+        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Device motion (fused)</span></div>
+        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Device status</span></div>
+        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Gyroscope</span></div>
+        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Location (GPS/fused)</span></div>
+        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Magnetometer (raw)</span></div>
+        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Microphone</span></div>
+        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Proximity</span></div>
+        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Touch events</span></div>
+      </div>
+      <div class="sf" style="font-size:12px">All accessible inputs are automatically selected. Permissions will be requested on Start.</div>
+    </div>
+
+    <div class="section">
+      <div class="sh">Not Recording</div>
+      <div class="card">
+        <div class="row iconrow"><svg width="24" height="24" style="color:var(--label2);flex:none"><use href="#i-xcircle"/></svg><div class="grow"><div class="sub" style="color:var(--label2)">Camera Control button</div><div class="cap">This iPhone has no Camera Control button (iPhone 16 and later).</div></div></div>
+        <div class="row iconrow"><svg width="24" height="24" style="color:var(--label2);flex:none"><use href="#i-xcircle"/></svg><div class="grow"><div class="sub" style="color:var(--label2)">Front camera (TrueDepth)</div><div class="cap">Not used in LiDAR (rear) mode — iOS runs one camera setup at a time. Change Camera mode above to record it.</div></div></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="sh">Storage</div>
+      <div class="card">
+        <div class="row">Free on this iPhone<span class="v">—</span></div>
+        <div class="row">Data per minute<span class="v">—</span></div>
+        <div class="row">Room for about<span class="v">—</span></div>
+        <div class="row"><span class="cap">Measured from your last LiDAR (rear) session. 1 GB is kept free.</span></div>
+        <div class="row"><span class="cap">Recording is foreground-only. Leaving the app pauses the session.</span></div>
+      </div>
+    </div>
+
+    <div class="section" style="margin-top:35px">
+      <div class="card">
+        <div class="row" style="justify-content:center;color:var(--red);font-weight:600;gap:6px"><svg width="22" height="22"><use href="#i-record"/></svg>Start Recording</div>
+      </div>
+    </div>
+    <div class="end"></div>
+  </div>
+  <div class="tabbar">
+    <div class="tab on"><svg width="28" height="28"><use href="#i-record-fill"/></svg>Record</div>
+    <div class="tab"><svg width="26" height="30"><use href="#i-clipboard"/></svg>Sessions</div>
+  </div>
+  <div class="home"></div>
+</div>
+</figure>
+
+<!-- ═══════════ 2. RECORDING ═══════════ -->
+<figure>
+<div class="phone">
+  <div class="island"></div>
+  <div class="statusbar" style="background:var(--bg)"><span></span><span class="icons"><svg width="18" height="12"><use href="#i-signal"/></svg><svg width="17" height="12"><use href="#i-wifi"/></svg><svg width="28" height="13"><use href="#i-battery"/></svg></span></div>
+  <div class="rec-head">
+    <div class="rec-ind"><span class="rec-dot"></span>RECORDING</div>
+    <div><div class="elapsed">--:--:--</div><div class="cap" style="text-align:right">Session active</div></div>
+  </div>
+  <div class="content" style="background:#fff">
+    <div style="padding:16px;display:flex;flex-direction:column;gap:16px">
+      <div class="preview"></div>
+      <div class="streams">
+        <h3>Streams</h3>
+        <div class="srow"><span class="dot"></span><span class="n">Accelerometer</span><span class="s">Recording</span></div><div class="divider"></div>
+        <div class="srow"><span class="dot"></span><span class="n">Barometer</span><span class="s">Recording</span></div><div class="divider"></div>
+        <div class="srow"><span class="dot"></span><span class="n">Rear camera video + LiDAR depth</span><span class="s">Recording</span></div><div class="divider"></div>
+        <div class="srow"><span class="dot"></span><span class="n">Camera pose (ARKit)</span><span class="s">Recording</span></div><div class="divider"></div>
+        <div class="srow"><span class="dot"></span><span class="n">Device motion (fused)</span><span class="s">Recording</span></div><div class="divider"></div>
+        <div class="srow"><span class="dot"></span><span class="n">Device status</span><span class="s">Recording</span></div><div class="divider"></div>
+        <div class="srow"><span class="dot"></span><span class="n">Gyroscope</span><span class="s">Recording</span></div><div class="divider"></div>
+        <div class="srow"><span class="dot"></span><span class="n">Location (GPS/fused)</span><span class="s">Recording</span></div><div class="divider"></div>
+        <div class="srow"><span class="dot"></span><span class="n">Magnetometer (raw)</span><span class="s">Recording</span></div><div class="divider"></div>
+        <div class="srow"><span class="dot"></span><span class="n">Microphone</span><span class="s">Recording</span></div><div class="divider"></div>
+        <div class="srow"><span class="dot"></span><span class="n">Proximity</span><span class="s">Recording</span></div><div class="divider"></div>
+        <div class="srow"><span class="dot"></span><span class="n">Touch events</span><span class="s">Recording</span></div><div class="divider"></div>
+      </div>
+      <div class="tiles">
+        <div class="tile"><div class="l">Free Space</div><div class="val">—</div></div>
+        <div class="tile"><div class="l">Thermal</div><div class="val">—</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="ctl"><svg width="18" height="20"><use href="#i-flag"/></svg>Marker</div>
+    <svg width="56" height="56" class="orange"><use href="#i-pause-fill"/></svg>
+    <div class="ctl"><svg width="18" height="18" class="red"><use href="#i-stop"/></svg>Stop</div>
+  </div>
+  <div class="tabbar">
+    <div class="tab on"><svg width="28" height="28"><use href="#i-record-fill"/></svg>Record</div>
+    <div class="tab"><svg width="26" height="30"><use href="#i-clipboard"/></svg>Sessions</div>
+  </div>
+  <div class="home"></div>
+</div>
+</figure>
+
+<!-- ═══════════ 3. SESSION SAVED ═══════════ -->
+<figure>
+<div class="phone">
+  <div class="island"></div>
+  <div class="statusbar" style="background:#fff"><span></span><span class="icons"><svg width="18" height="12"><use href="#i-signal"/></svg><svg width="17" height="12"><use href="#i-wifi"/></svg><svg width="28" height="13"><use href="#i-battery"/></svg></span></div>
+  <div class="center">
+    <svg width="64" height="64" class="green"><use href="#i-check"/></svg>
+    <div class="title2">Session Saved</div>
+    <div class="cap">Session ID: —</div>
+    <div class="prominent">New Session</div>
+  </div>
+  <div class="tabbar">
+    <div class="tab on"><svg width="28" height="28"><use href="#i-record-fill"/></svg>Record</div>
+    <div class="tab"><svg width="26" height="30"><use href="#i-clipboard"/></svg>Sessions</div>
+  </div>
+  <div class="home"></div>
+</div>
+</figure>
+
+<!-- ═══════════ 4. SESSIONS LIST ═══════════ -->
+<figure>
+<div class="phone">
+  <div class="island"></div>
+  <div class="statusbar"><span></span><span class="icons"><svg width="18" height="12"><use href="#i-signal"/></svg><svg width="17" height="12"><use href="#i-wifi"/></svg><svg width="28" height="13"><use href="#i-battery"/></svg></span></div>
+  <div class="content">
+    <div class="navbar"></div>
+    <div class="largetitle">Sessions</div>
+    <div class="section" style="margin-top:12px"><div class="card" id="sessionList"></div></div>
+  </div>
+  <div class="tabbar">
+    <div class="tab" style="color:#999"><svg width="28" height="28"><use href="#i-record-fill"/></svg>Record</div>
+    <div class="tab on"><svg width="26" height="30"><use href="#i-clipboard"/></svg>Sessions</div>
+  </div>
+  <div class="home"></div>
+</div>
+</figure>
+
+<!-- ═══════════ 5. SESSION DETAIL ═══════════ -->
+<figure>
+<div class="phone">
+  <div class="island"></div>
+  <div class="statusbar"><span></span><span class="icons"><svg width="18" height="12"><use href="#i-signal"/></svg><svg width="17" height="12"><use href="#i-wifi"/></svg><svg width="28" height="13"><use href="#i-battery"/></svg></span></div>
+  <div class="navbar">
+    <span class="back"><svg width="12" height="21"><use href="#i-chev-left"/></svg>Sessions</span>
+    <span class="action"><svg width="22" height="28"><use href="#i-share"/></svg></span>
+  </div>
+  <div class="content" id="detailContent"></div>
+  <div class="tabbar">
+    <div class="tab" style="color:#999"><svg width="28" height="28"><use href="#i-record-fill"/></svg>Record</div>
+    <div class="tab on"><svg width="26" height="30"><use href="#i-clipboard"/></svg>Sessions</div>
+  </div>
+  <div class="home"></div>
+</div>
+</figure>
+
+</main>
+
+<script>
+const screens = ['setup','recording','saved','list','detail'];
+const figs = [...document.querySelectorAll('.gallery figure')];
+figs.forEach((f,i)=>f.dataset.screen = screens[i]);
+let recordScreen = 'setup';
+function show(name){ figs.forEach(f=>f.classList.toggle('active', f.dataset.screen===name)); }
+const fig = n => figs[screens.indexOf(n)];
+const findText = (root, sel, text) => [...root.querySelectorAll(sel)].find(e=>e.textContent.trim().includes(text));
+
+// tab bars
+figs.forEach(f=>f.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
+  show(t.textContent.trim()==='Record' ? recordScreen : 'list');
+})));
+// New Session → Start Recording
+findText(fig('setup'),'.row','Start Recording').addEventListener('click',()=>{ recordScreen='recording'; setPaused(false); show('recording'); });
+// Recording: pause / resume, stop
+const rec = fig('recording');
+const pauseBtn = rec.querySelector('.controls > svg'); pauseBtn.classList.add('pausebtn');
+const ind = rec.querySelector('.rec-ind'), stateLbl = rec.querySelector('.rec-head .cap');
+let paused = false;
+function setPaused(p){
+  paused = p;
+  ind.innerHTML = p ? '<svg width="14" height="16" viewBox="0 0 14 16"><rect x="1" y="1" width="4" height="14" rx="1" fill="#FF9500"/><rect x="9" y="1" width="4" height="14" rx="1" fill="#FF9500"/></svg>PAUSED'
+                    : '<span class="rec-dot"></span>RECORDING';
+  ind.style.color = p ? 'var(--orange)' : 'var(--red)';
+  stateLbl.textContent = p ? 'Session paused — tap Resume' : 'Session active';
+  pauseBtn.innerHTML = p ? '<circle cx="28" cy="28" r="28" fill="#34C759"/><path d="M22 17v22l18-11z" fill="#fff"/>' : '<use href="#i-pause-fill"/>';
+  pauseBtn.classList.toggle('orange', !p);
+  rec.querySelectorAll('.srow .s').forEach(e=>{ e.textContent = p ? 'Paused' : 'Recording'; e.style.color = p ? 'var(--label)' : ''; });
+  rec.querySelectorAll('.srow .dot').forEach(e=>e.style.background = p ? 'var(--yellow)' : '');
+}
+pauseBtn.addEventListener('click',()=>setPaused(!paused));
+findText(rec,'.ctl','Stop').addEventListener('click',()=>{ recordScreen='saved'; show('saved'); });
+// Session Saved → New Session
+fig('saved').querySelector('.prominent').addEventListener('click',()=>{ recordScreen='setup'; show('setup'); });
+// Sessions list → detail, back → list
+
+// ── The four sessions recorded on 24 Nov 2026 (iPhone 15 Pro), copied from the app ──
+const DEVICE = 'iPhone 15 Pro (iPhone16,1), iOS 26.0';
+const SESSIONS = [
+ { name:'2026-11-24 18:11', id:'F53A66CC…', started:'Nov 24, 2026 at 18:11:16 EST', ended:'Nov 24, 2026 at 18:11', row:'Nov 24, 2026 at 18:11',
+   dur:'00:00:13', short:'0m 13s', mode:'Front TrueDepth', size:'65.9 MB', streams:11,
+   data:[['Accelerometer','1083 samples','0.5–11.2 s · 100.5 Hz'],['Barometer','9 samples','-0.1–7.5 s · 1.1 Hz'],
+     ['Device motion (fused)','1083 samples','0.5–11.2 s · 100.5 Hz'],['Device status','1 samples','10.5–10.5 s'],
+     ['Front camera (TrueDepth)','303 frames','0.4–11.1 s · 28.3 fps · 100 depth frames'],['Gyroscope','1084 samples','0.5–11.2 s · 100.5 Hz'],
+     ['Location (GPS/fused)','4 samples','0.3–6.5 s · 0.5 Hz'],['Magnetometer (raw)','268 samples','0.5–11.2 s · 24.9 Hz'],
+     ['Microphone','10.9 s audio','0.1–11.0 s · 48000 Hz'],['Proximity','1 samples','0.5–0.5 s'],['Touch events','31 samples','3.2–11.1 s · 3.8 Hz']],
+   intr:[['Paused','at 011.24 s, not resumed before stop']],
+   files:[['audio_0000.caf','audio-chunk','1.1 MB'],['depth_0000.bin','depth-chunk','61.4 MB'],['truedepth_rgb_0000.mp4','video-chunk','2.7 MB'],['sensors.db','database','610 KB']] },
+ { name:'2026-11-24 18:10', id:'F785DF7B…', started:'Nov 24, 2026 at 18:10:39 EST', ended:'Nov 24, 2026 at 18:10', row:'Nov 24, 2026 at 18:10',
+   dur:'00:00:13', short:'0m 13s', mode:'Rear camera', size:'5.7 MB', streams:11,
+   data:[['Accelerometer','1108 samples','0.1–11.1 s · 100.5 Hz'],['Barometer','10 samples','-0.2–8.4 s · 1.0 Hz'],
+     ['Device motion (fused)','1091 samples','0.3–11.2 s · 100.5 Hz'],['Device status','1 samples','10.4–10.4 s'],
+     ['Gyroscope','1107 samples','0.1–11.1 s · 100.4 Hz'],['Location (GPS/fused)','6 samples','-33.2–6.1 s · 0.1 Hz'],
+     ['Magnetometer (raw)','270 samples','0.3–11.1 s · 24.9 Hz'],['Microphone','10.7 s audio','0.4–11.1 s · 48000 Hz'],
+     ['Proximity','1 samples','0.7–0.7 s'],['Rear camera video','316 frames','0.3–11.0 s · 29.3 fps','1 gaps'],['Touch events','2 samples','11.0–11.1 s · 16.0 Hz']],
+   intr:[['Paused','at 011.19 s, not resumed before stop']],
+   files:[['audio_0000.caf','audio-chunk','1 MB'],['video_0000.mp4','video-chunk','4 MB'],['sensors.db','database','602 KB']] },
+ { name:'2026-11-24 18:09', id:'ACB4149C…', started:'Nov 24, 2026 at 18:09:59 EST', ended:'Nov 24, 2026 at 18:10', row:'Nov 24, 2026 at 18:09',
+   dur:'00:00:13', short:'0m 13s', mode:'Rear + front cameras', size:'8.7 MB', streams:12,
+   data:[['Accelerometer','1104 samples','0.7–11.7 s · 100.5 Hz'],['Barometer','10 samples','-0.1–8.5 s · 1.0 Hz'],
+     ['Device motion (fused)','1122 samples','0.5–11.6 s · 100.4 Hz'],['Device status','1 samples','10.7–10.7 s'],
+     ['Front camera (TrueDepth)','310 frames','0.4–11.4 s · 28.1 fps','1 gaps · 1 dropped'],['Gyroscope','1124 samples','0.5–11.6 s · 100.5 Hz'],
+     ['Location (GPS/fused)','4 samples','0.3–6.5 s · 0.5 Hz'],['Magnetometer (raw)','279 samples','0.4–11.6 s · 24.9 Hz'],
+     ['Microphone','10.9 s audio','0.6–11.5 s · 48000 Hz'],['Proximity','1 samples','1.4–1.4 s'],
+     ['Rear camera video','309 frames','0.5–11.4 s · 28.3 fps','1 gaps'],['Touch events','2 samples','11.4–11.5 s · 12.6 Hz']],
+   intr:[['Paused','at 011.66 s, not resumed before stop']],
+   files:[['audio_0000.caf','audio-chunk','1.1 MB'],['truedepth_rgb_0000.mp4','video-chunk','2.8 MB'],['video_0000.mp4','video-chunk','4.1 MB'],['sensors.db','database','635 KB']] },
+ { name:'2026-11-24 17:36', id:'8E1B2010…', started:'Nov 24, 2026 at 17:36:58 EST', ended:'Nov 24, 2026 at 17:37', row:'Nov 24, 2026 at 17:36',
+   dur:'00:00:22', short:'0m 22s', mode:'LiDAR (rear)', size:'52 MB', streams:12,
+   data:[['Accelerometer','1997 samples','0.1–32.1 s · 62.5 Hz','1 gaps'],['Barometer','18 samples','-0.4–30.0 s · 0.6 Hz'],
+     ['Camera pose (ARKit)','1050 samples','1.4–32.0 s · 34.2 Hz','1 gaps'],['Device motion (fused)','1967 samples','0.4–32.1 s · 61.9 Hz','1 gaps'],
+     ['Device status','1 samples','10.7–10.7 s'],['Gyroscope','1967 samples','0.4–32.1 s · 61.9 Hz','1 gaps'],
+     ['Location (GPS/fused)','13 samples','-123.2–29.6 s · 0.1 Hz'],['Magnetometer (raw)','494 samples','0.1–32.0 s · 15.4 Hz','1 gaps'],
+     ['Microphone','19.3 s audio','0.2–32.0 s · 24000 Hz'],['Proximity','2 samples','0.4–29.7 s · 0.0 Hz'],
+     ['Rear camera video + LiDAR depth','1050 frames','1.4–32.0 s · 34.2 fps · 175 depth frames','1 gaps'],['Touch events','273 samples','3.7–32.1 s · 9.6 Hz']],
+   intr:[['App went to background','at 017.52 s, resumed at 029.55 s'],['Paused','at 032.14 s, not resumed before stop']],
+   files:[['audio_0000.caf','audio-chunk','815 KB'],['audio_0001.caf','audio-chunk','119 KB'],['depth_0000.bin','depth-chunk','43 MB'],
+     ['lidar_rgb_0000.mp4','video-chunk','6 MB'],['lidar_rgb_0001.mp4','video-chunk','715 KB'],['sensors.db','database','1.3 MB']] },
+];
+const CHECK = '<svg width="13" height="13" class="green"><use href="#i-check"/></svg>';
+document.getElementById('sessionList').innerHTML = SESSIONS.map((x,i)=>`
+  <div class="row" data-go="detail" data-i="${i}" style="padding-top:12px;padding-bottom:12px"><div class="grow">
+    <div style="display:flex;align-items:center;justify-content:space-between"><span class="headline">${x.name}</span><span class="badge">Completed</span></div>
+    <div class="cap" style="margin-top:4px">${x.row}</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:4px"><span class="cap2" style="color:var(--accent);display:flex;gap:4px;align-items:center"><svg width="12" height="12"><use href="#i-clock"/></svg><span style="color:#000">${x.short}</span></span><span class="cap2">${x.mode} · ${x.streams} streams</span></div>
+  </div><span class="chev"><svg width="8" height="14"><use href="#i-chev-right"/></svg></span></div>`).join('');
+function renderDetail(x){
+  const kv = (k,v,extra='') => `<div class="row">${k}<span class="v"${extra}>${v}</span></div>`;
+  document.getElementById('detailContent').innerHTML = `
+    <div class="largetitle">${x.name}</div>
+    <div class="section"><div class="sh">Overview</div><div class="card">
+      ${kv('Session ID', x.id, ' style="font-family:var(--mono);font-size:12px"')}${kv('Status','Completed')}${kv('Started',x.started)}${kv('Ended',x.ended)}
+      ${kv('Duration',x.dur)}${kv('Camera mode',x.mode)}${kv('Total size',x.size)}
+      <div class="row" style="display:block">Device<div style="color:var(--label2)">${DEVICE}</div></div>
+    </div></div>
+    <div class="section"><div class="sh">Recorded Data</div><div class="card">
+      ${x.data.map(([n,c,d,g])=>`<div class="row"><div class="grow"><div style="display:flex;justify-content:space-between;gap:8px"><span class="sub">${n}</span><span class="cap" style="color:#000;white-space:nowrap">${c}</span></div><div class="cap2" style="margin-top:3px">${d}</div>${g?`<div class="cap2 orange" style="margin-top:3px">${g}</div>`:''}</div></div>`).join('')}
+    </div><div class="sf">Measured from the saved data. A gap is a pause between samples longer than 3× the expected interval (min 100 ms); pausing the session creates one.</div></div>
+    <div class="section"><div class="sh">Markers (0)</div><div class="card"><div class="row"><span class="cap">No markers recorded.</span></div></div></div>
+    <div class="section"><div class="sh">Interruptions (${x.intr.length})</div><div class="card">
+      ${x.intr.map(([t,d])=>`<div class="row"><div><div class="sub">${t}</div><div class="cap" style="margin-top:2px">${d}</div></div></div>`).join('')}
+    </div></div>
+    <div class="section"><div class="sh">Files</div><div class="card">
+      ${x.files.map(([f,r,z])=>`<div class="row"><div class="grow"><div class="mono" style="font-size:12px">${f}</div><div class="cap2" style="margin-top:2px">${r}</div></div><span class="cap2">${z}</span>${CHECK}</div>`).join('')}
+    </div></div>
+    <div class="section" style="margin-top:35px"><div class="card"><div class="row" style="color:var(--red);gap:14px"><svg width="22" height="26"><use href="#i-trash"/></svg>Delete Session</div></div></div>
+    <div class="end"></div>`;
+  document.getElementById('detailContent').scrollTop = 0;
+}
+document.querySelectorAll('#sessionList .row').forEach(r=>r.addEventListener('click',()=>{ renderDetail(SESSIONS[+r.dataset.i]); show('detail'); }));
+
+const back = fig('detail').querySelector('.back'); back.dataset.go='list'; back.addEventListener('click',()=>show('list'));
+[...document.querySelectorAll('.row')].filter(r=>r.textContent.includes('Start Recording')).forEach(r=>r.dataset.go='recording');
+fig('saved').querySelector('.prominent').dataset.go='setup';
+findText(rec,'.ctl','Stop').dataset.go='saved';
+show('setup');
+</script>
+</body>
+</html>
