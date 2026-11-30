@@ -114,7 +114,29 @@
   body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 40px 24px; }
   .gallery figure { display: none; }
   .gallery figure.active { display: flex; }
-  [data-go], .tab, .pausebtn { cursor: pointer; }
+  [data-go], .tab, .pausebtn, .sw, .ctl, [data-menu], .menu div, .done { cursor: pointer; }
+  /* iOS switch */
+  .sw { width: 51px; height: 31px; border-radius: 16px; background: rgba(120,120,128,.16); position: relative; flex: none; margin-left: auto; transition: background .2s; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff;
+    box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 3px 1px rgba(0,0,0,.06); transition: transform .2s; }
+  .sw.on { background: var(--green); }
+  .sw.on::after { transform: translateX(20px); }
+  /* picker menu */
+  .menuwrap { position: relative; }
+  .menu { position: absolute; right: 12px; top: 40px; z-index: 50; width: 230px; background: rgba(242,242,242,.97);
+    border-radius: 13px; box-shadow: 0 10px 40px rgba(0,0,0,.25); overflow: hidden; font-size: 17px; }
+  .menu div { padding: 11px 16px 11px 38px; position: relative; }
+  .menu div + div { border-top: .5px solid var(--sep); }
+  .menu div.sel::before { content: "✓"; position: absolute; left: 14px; font-weight: 600; }
+  /* sheet (medium detent) */
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.25); z-index: 60; display: none; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 62%; z-index: 61; background: var(--bg);
+    border-radius: 12px 12px 0 0; display: none; flex-direction: column; }
+  .sheet.open, .scrim.open { display: flex; }
+  .sheet .grab { width: 36px; height: 5px; border-radius: 3px; background: rgba(60,60,67,.3); margin: 6px auto 0; flex: none; }
+  .sheet .snav { height: 44px; flex: none; display: flex; align-items: center; justify-content: center; position: relative; font-size: 17px; font-weight: 600; }
+  .sheet .done { position: absolute; right: 16px; color: var(--accent); font-weight: 600; }
+  .banner { font-size: 12px; color: var(--orange); display: flex; gap: 6px; align-items: center; }
 </style>
 </head>
 <body>
@@ -165,36 +187,22 @@
     <div class="section">
       <div class="sh">Camera</div>
       <div class="card">
-        <div class="row">Camera mode<span class="v" style="display:flex;align-items:center;gap:5px">LiDAR (rear)<svg width="10" height="16"><use href="#i-updown"/></svg></span></div>
-        <div class="row"><span class="cap">Rear camera video + LiDAR depth + 6-DoF camera pose (ARKit). Best for world models.</span></div>
+        <div class="row menuwrap" data-menu="setup">Camera mode<span class="v" style="display:flex;align-items:center;gap:5px"><span class="modeName">LiDAR (rear)</span><svg width="10" height="16"><use href="#i-updown"/></svg></span></div>
+        <div class="row"><span class="cap" id="modeDesc">Rear camera video + LiDAR depth + 6-DoF camera pose (ARKit). Best for world models.</span></div>
       </div>
       <div class="sf">iOS can only run one camera setup at a time, so the front camera, the rear camera and LiDAR can't all record together.</div>
     </div>
 
     <div class="section">
-      <div class="sh">Will Record (— streams)</div>
-      <div class="card">
-        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Accelerometer</span></div>
-        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Barometer</span></div>
-        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Rear camera video + LiDAR depth</span></div>
-        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Camera pose (ARKit)</span></div>
-        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Device motion (fused)</span></div>
-        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Device status</span></div>
-        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Gyroscope</span></div>
-        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Location (GPS/fused)</span></div>
-        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Magnetometer (raw)</span></div>
-        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Microphone</span></div>
-        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Proximity</span></div>
-        <div class="row iconrow"><svg width="24" height="24" class="green"><use href="#i-check"/></svg><span class="sub">Touch events</span></div>
-      </div>
-      <div class="sf" style="font-size:12px">All accessible inputs are automatically selected. Permissions will be requested on Start.</div>
+      <div class="sh">Sensors</div>
+      <div class="card" id="setupSwitches"></div>
+      <div class="sf" style="font-size:12px" id="setupFooter"></div>
     </div>
 
     <div class="section">
       <div class="sh">Not Recording</div>
-      <div class="card">
-        <div class="row iconrow"><svg width="24" height="24" style="color:var(--label2);flex:none"><use href="#i-xcircle"/></svg><div class="grow"><div class="sub" style="color:var(--label2)">Camera Control button</div><div class="cap">This iPhone has no Camera Control button (iPhone 16 and later).</div></div></div>
-        <div class="row iconrow"><svg width="24" height="24" style="color:var(--label2);flex:none"><use href="#i-xcircle"/></svg><div class="grow"><div class="sub" style="color:var(--label2)">Front camera (TrueDepth)</div><div class="cap">Not used in LiDAR (rear) mode — iOS runs one camera setup at a time. Change Camera mode above to record it.</div></div></div>
+      <div class="card" id="notRecording">
+
       </div>
     </div>
 
@@ -205,7 +213,7 @@
         <div class="row">Data per minute<span class="v">—</span></div>
         <div class="row">Room for about<span class="v">—</span></div>
         <div class="row"><span class="cap">Measured from your last LiDAR (rear) session. 1 GB is kept free.</span></div>
-        <div class="row"><span class="cap">Recording is foreground-only. Leaving the app pauses the session.</span></div>
+        <div class="row"><span class="cap" id="bgNote"></span></div>
       </div>
     </div>
 
@@ -235,21 +243,11 @@
   </div>
   <div class="content" style="background:#fff">
     <div style="padding:16px;display:flex;flex-direction:column;gap:16px">
-      <div class="preview"></div>
+      <div id="previewToggle" class="row" style="padding:0;min-height:31px;font-size:15px">Show camera preview<span class="sw on" id="previewSw"></span></div>
+      <div class="preview" id="preview"></div>
       <div class="streams">
         <h3>Streams</h3>
-        <div class="srow"><span class="dot"></span><span class="n">Accelerometer</span><span class="s">Recording</span></div><div class="divider"></div>
-        <div class="srow"><span class="dot"></span><span class="n">Barometer</span><span class="s">Recording</span></div><div class="divider"></div>
-        <div class="srow"><span class="dot"></span><span class="n">Rear camera video + LiDAR depth</span><span class="s">Recording</span></div><div class="divider"></div>
-        <div class="srow"><span class="dot"></span><span class="n">Camera pose (ARKit)</span><span class="s">Recording</span></div><div class="divider"></div>
-        <div class="srow"><span class="dot"></span><span class="n">Device motion (fused)</span><span class="s">Recording</span></div><div class="divider"></div>
-        <div class="srow"><span class="dot"></span><span class="n">Device status</span><span class="s">Recording</span></div><div class="divider"></div>
-        <div class="srow"><span class="dot"></span><span class="n">Gyroscope</span><span class="s">Recording</span></div><div class="divider"></div>
-        <div class="srow"><span class="dot"></span><span class="n">Location (GPS/fused)</span><span class="s">Recording</span></div><div class="divider"></div>
-        <div class="srow"><span class="dot"></span><span class="n">Magnetometer (raw)</span><span class="s">Recording</span></div><div class="divider"></div>
-        <div class="srow"><span class="dot"></span><span class="n">Microphone</span><span class="s">Recording</span></div><div class="divider"></div>
-        <div class="srow"><span class="dot"></span><span class="n">Proximity</span><span class="s">Recording</span></div><div class="divider"></div>
-        <div class="srow"><span class="dot"></span><span class="n">Touch events</span><span class="s">Recording</span></div><div class="divider"></div>
+        <div id="recStreams"></div>
       </div>
       <div class="tiles">
         <div class="tile"><div class="l">Free Space</div><div class="val">—</div></div>
@@ -258,13 +256,34 @@
     </div>
   </div>
   <div class="controls">
-    <div class="ctl"><svg width="18" height="20"><use href="#i-flag"/></svg>Marker</div>
+    <div style="display:flex;gap:24px">
+      <div class="ctl"><svg width="18" height="20"><use href="#i-flag"/></svg>Marker</div>
+      <div class="ctl" id="sensorsBtn"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M2 5h9M15 5h3M2 15h3M9 15h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="13" cy="5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="7" cy="15" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Sensors</div>
+    </div>
     <svg width="56" height="56" class="orange"><use href="#i-pause-fill"/></svg>
     <div class="ctl"><svg width="18" height="18" class="red"><use href="#i-stop"/></svg>Stop</div>
   </div>
   <div class="tabbar">
     <div class="tab on"><svg width="28" height="28"><use href="#i-record-fill"/></svg>Record</div>
     <div class="tab"><svg width="26" height="30"><use href="#i-clipboard"/></svg>Sessions</div>
+  </div>
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet">
+    <div class="grab"></div>
+    <div class="snav">Sensors<span class="done" id="sheetDone">Done</span></div>
+    <div class="content">
+      <div class="section">
+        <div class="sh" style="padding-top:8px">Camera</div>
+        <div class="card"><div class="row menuwrap" data-menu="sheet">Camera mode<span class="v" style="display:flex;align-items:center;gap:5px"><span class="modeName"></span><svg width="10" height="16"><use href="#i-updown"/></svg></span></div></div>
+        <div class="sf">Switching closes the current video files and starts new ones. Off stops camera, LiDAR and TrueDepth.</div>
+      </div>
+      <div class="section">
+        <div class="sh">Sensors</div>
+        <div class="card" id="sheetSwitches"></div>
+        <div class="sf" id="sheetFooter"></div>
+      </div>
+      <div class="end"></div>
+    </div>
   </div>
   <div class="home"></div>
 </div>
@@ -341,7 +360,80 @@ figs.forEach(f=>f.querySelectorAll('.tab').forEach(t=>t.addEventListener('click'
   show(t.textContent.trim()==='Record' ? recordScreen : 'list');
 })));
 // New Session → Start Recording
-findText(fig('setup'),'.row','Start Recording').addEventListener('click',()=>{ recordScreen='recording'; setPaused(false); show('recording'); });
+findText(fig('setup'),'.row','Start Recording').addEventListener('click',()=>{ recordScreen='recording'; setPaused(false); renderAll(); show('recording'); });
+
+// ── Sensor switches and camera mode (SetupView / SensorControlSheet) ──
+const NAMES = { accelerometer:'Accelerometer', gyroscope:'Gyroscope', deviceMotion:'Device motion (fused)',
+  magnetometerRaw:'Magnetometer (raw)', barometer:'Barometer', location:'Location (GPS/fused)', microphone:'Microphone',
+  proximity:'Proximity', touch:'Touch events', cameraControl:'Camera Control button',
+  cameraRGB:'Rear camera video', cameraLiDAR:'Rear camera video + LiDAR depth', cameraTrueDepth:'Front camera (TrueDepth)',
+  cameraPose:'Camera pose (ARKit)' };
+// SessionConfiguration.toggleableStreams; Camera Control isn't on iPhone 15 Pro, so it's under Not Recording.
+const SWITCHABLE = ['accelerometer','gyroscope','deviceMotion','magnetometerRaw','barometer','location','microphone','proximity','touch'];
+const MODES = [ // SessionManager.availableCameraModes() on iPhone 15 Pro, then Off
+  { id:'rearLiDAR', name:'LiDAR (rear)', streams:['cameraLiDAR','cameraPose'], desc:'Rear camera video + LiDAR depth + 6-DoF camera pose (ARKit). Best for world models.' },
+  { id:'multiCam', name:'Rear + front cameras', streams:['cameraRGB','cameraTrueDepth'], desc:'Rear camera video + front camera video at the same time. No depth, no pose.' },
+  { id:'rearRGB', name:'Rear camera', streams:['cameraRGB'], desc:'Rear camera video only.' },
+  { id:'frontTrueDepth', name:'Front TrueDepth', streams:['cameraTrueDepth'], desc:'Front camera video + TrueDepth depth.' },
+  { id:'none', name:'Off', streams:[], desc:'No camera, LiDAR or TrueDepth. Saves battery and storage.' } ];
+let mode = MODES[0];
+const on = new Set(SWITCHABLE);
+let showPreview = true;
+const keepsAlive = () => on.has('microphone') || on.has('location');
+
+function switchRows(container){
+  container.innerHTML = SWITCHABLE.map(k=>`<div class="row"><span class="sub">${NAMES[k]}</span><span class="sw ${on.has(k)?'on':''}" data-k="${k}"></span></div>`).join('');
+  container.querySelectorAll('.sw').forEach(sw=>sw.addEventListener('click',()=>{
+    const k = sw.dataset.k; on.has(k) ? on.delete(k) : on.add(k); renderAll();
+  }));
+}
+function renderAll(){
+  document.querySelectorAll('.modeName').forEach(e=>e.textContent = mode.name);
+  document.getElementById('modeDesc').textContent = mode.desc;
+  switchRows(document.getElementById('setupSwitches'));
+  switchRows(document.getElementById('sheetSwitches'));
+  const total = on.size + mode.streams.length + 1;   // + device status, always on
+  document.getElementById('setupFooter').textContent = `Will record ${total} streams in total. Camera streams follow the camera mode above. Battery and temperature are always logged. You can change all of this during the recording too. Permissions are requested on Start.`;
+  // Not Recording
+  const x = [['Camera Control button','This iPhone has no Camera Control button (iPhone 16 and later).']];
+  if (mode.id !== 'none') for (const cam of ['cameraLiDAR','cameraRGB','cameraTrueDepth']) {
+    if (mode.streams.includes(cam) || (cam==='cameraRGB' && mode.id==='rearLiDAR')) continue;
+    x.push([NAMES[cam], `Not used in ${mode.name} mode — iOS runs one camera setup at a time. Change Camera mode above to record it.`]);
+  }
+  document.getElementById('notRecording').innerHTML = x.map(([n,r])=>`<div class="row iconrow"><svg width="24" height="24" style="color:var(--label2);flex:none"><use href="#i-xcircle"/></svg><div class="grow"><div class="sub" style="color:var(--label2)">${n}</div><div class="cap">${r}</div></div></div>`).join('');
+  document.getElementById('bgNote').textContent = keepsAlive()
+    ? (mode.id==='none' ? 'Keeps recording when you leave the app, until you press Stop.'
+       : 'Keeps recording when you leave the app, until you press Stop. Cameras pause while the app is in the background (iOS allows no camera access there) and restart when you come back.')
+    : 'Microphone and location are both off, so leaving the app pauses the session. Turn one on to keep recording in the background.';
+  document.getElementById('sheetFooter').textContent = keepsAlive()
+    ? 'Every change is saved with its time in the session data. The session keeps recording in the background.'
+    : 'Every change is saved with its time in the session data. Microphone and location are off, so leaving the app will pause the session.';
+  // Recording screen
+  document.getElementById('previewToggle').style.display = mode.id==='none' ? 'none' : '';
+  document.getElementById('previewSw').classList.toggle('on', showPreview);
+  document.getElementById('preview').style.display = (mode.id!=='none' && showPreview) ? '' : 'none';
+  const active = [...on, ...mode.streams].map(k=>NAMES[k]).sort((a,b)=>a<b?-1:a>b?1:0);
+  document.getElementById('recStreams').innerHTML = active.map(n=>`<div class="srow"><span class="dot"></span><span class="n">${n}</span><span class="s">Recording</span></div><div class="divider"></div>`).join('');
+  if (typeof paused !== 'undefined') setPaused(paused);
+}
+// camera mode picker (menu)
+document.querySelectorAll('[data-menu]').forEach(row=>row.addEventListener('click',e=>{
+  if (e.target.closest('.menu')) return;
+  document.querySelectorAll('.menu').forEach(m=>m.remove());
+  const m = document.createElement('div'); m.className = 'menu';
+  m.innerHTML = MODES.map(md=>`<div class="${md===mode?'sel':''}" data-id="${md.id}">${md.name}</div>`).join('');
+  m.querySelectorAll('div').forEach(d=>d.addEventListener('click',ev=>{
+    ev.stopPropagation(); mode = MODES.find(md=>md.id===d.dataset.id); m.remove(); renderAll();
+  }));
+  row.appendChild(m);
+}));
+document.addEventListener('click',e=>{ if (!e.target.closest('[data-menu]')) document.querySelectorAll('.menu').forEach(m=>m.remove()); });
+document.getElementById('previewSw').addEventListener('click',()=>{ showPreview = !showPreview; renderAll(); });
+const sheet = document.getElementById('sheet'), scrim = document.getElementById('scrim');
+const openSheet = o => { sheet.classList.toggle('open', o); scrim.classList.toggle('open', o); };
+document.getElementById('sensorsBtn').addEventListener('click',()=>openSheet(true));
+document.getElementById('sheetDone').addEventListener('click',()=>openSheet(false));
+scrim.addEventListener('click',()=>openSheet(false));
 // Recording: pause / resume, stop
 const rec = fig('recording');
 const pauseBtn = rec.querySelector('.controls > svg'); pauseBtn.classList.add('pausebtn');
@@ -359,7 +451,8 @@ function setPaused(p){
   rec.querySelectorAll('.srow .dot').forEach(e=>e.style.background = p ? 'var(--yellow)' : '');
 }
 pauseBtn.addEventListener('click',()=>setPaused(!paused));
-findText(rec,'.ctl','Stop').addEventListener('click',()=>{ recordScreen='saved'; show('saved'); });
+findText(rec,'.ctl','Stop').addEventListener('click',()=>{ openSheet(false); recordScreen='saved'; show('saved'); });
+renderAll();
 // Session Saved → New Session
 fig('saved').querySelector('.prominent').addEventListener('click',()=>{ recordScreen='setup'; show('setup'); });
 // Sessions list → detail, back → list
